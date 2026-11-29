@@ -122,6 +122,34 @@ class TestFixPositionalKeywonlyArgs(CodemodTest):
         """
         self.assertCodemod(before=before, after=before)
 
+    def test_noop_positional_after_star_args(self) -> None:
+        # A positional argument after *args fills the next positional
+        # parameter at runtime, which zip() cannot know: rewriting it to
+        # the next keyword-only parameter would change its meaning.
+        before = """
+            import hypothesis.strategies as st
+
+            st.text(*args, 5)
+            st.fractions(0, *args, 9)
+            st.text(*args, 5, 6)
+        """
+        self.assertCodemod(before=before, after=before)
+
+    def test_substitution_positional_before_star_args(self) -> None:
+        # Positional arguments before *args still align with the
+        # signature, so they are converted as usual.
+        before = """
+            import hypothesis.strategies as st
+
+            st.text("ab", 1, *args)
+        """
+        after = """
+            import hypothesis.strategies as st
+
+            st.text("ab", min_size=1, *args)
+        """
+        self.assertCodemod(before=before, after=after)
+
     def test_noop_with_too_many_arguments_passed(self) -> None:
         # If there are too many arguments, we should leave this alone to raise
         # TypeError on older versions instead of deleting the additional args.

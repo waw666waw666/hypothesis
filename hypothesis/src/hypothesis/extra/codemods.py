@@ -206,6 +206,20 @@ class HypothesisFixPositionalKeywonlyArgs(VisitorBasedCodemodCommand):
         if len(updated_node.args) > len(params):
             return updated_node
 
+        # A positional argument after *args or **kwargs cannot be aligned
+        # with the signature: at runtime it fills the next positional
+        # parameter, but zip() below pairs it with whichever parameter is
+        # next, which may be keyword-only. Bail out instead of rewriting
+        # it to the wrong keyword: e.g. st.text(*args, 5) must not become
+        # st.text(*args, min_size=5), and st.fractions(0, *args, 9) must
+        # not become st.fractions(0, *args, max_denominator=9).
+        seen_star = False
+        for arg in updated_node.args:
+            if arg.star:
+                seen_star = True
+            elif seen_star and arg.keyword is None:
+                return updated_node
+
         # Create new arg nodes with the newly required keywords
         assign_nospace = cst.AssignEqual(
             whitespace_before=cst.SimpleWhitespace(""),
